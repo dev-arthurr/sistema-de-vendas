@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Eventos | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Eventos</h1>
+        <p class="subtitle">Cadastro e gerenciamento de eventos disponíveis para venda.</p>
+    </div>
+    <a href="{% url 'eventos:create' %}" class="btn btn-primary">+ Novo Evento</a>
+</div>
+
+<section class="card filter-bar">
+    <form method="get" class="inline-form">
+        <label for="status">Filtrar por status:</label>
+        <select name="status" id="status">
+            <option value="">Todos</option>
+            {% for valor, label in status_choices %}
+                <option value="{{ valor }}" {% if status_filtro == valor %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-secondary">Filtrar</button>
+        {% if status_filtro %}
+            <a href="{% url 'eventos:list' %}" class="btn btn-outline">Limpar</a>
+        {% endif %}
+    </form>
+</section>
+
+<section class="card">
+    {% if eventos %}
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Local</th>
+                        <th>Data e horário</th>
+                        <th>Valor</th>
+                        <th>Disponíveis / Total</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for evento in eventos %}
+                        <tr>
+                            <td><a href="{% url 'eventos:detail' evento.pk %}">{{ evento.nome }}</a></td>
+                            <td>{{ evento.local }}</td>
+                            <td>{{ evento.data_horario|date:"d/m/Y H:i" }}</td>
+                            <td>R$ {{ evento.valor_unitario }}</td>
+                            <td>{{ evento.quantidade_disponivel }} / {{ evento.quantidade_total }}</td>
+                            <td>
+                                <span class="badge badge-status-{{ evento.status|lower }}">
+                                    {{ evento.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="table-actions">
+                                <a href="{% url 'eventos:detail' evento.pk %}" class="btn btn-sm btn-outline">Ver</a>
+                                <a href="{% url 'eventos:update' evento.pk %}" class="btn btn-sm btn-secondary">Editar</a>
+                                <a href="{% url 'eventos:delete' evento.pk %}" class="btn btn-sm btn-danger">Excluir</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">Nenhum evento cadastrado até o momento.</p>
+    {% endif %}
+</section>
+{% endblock %}
