@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Início | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<section class="hero card">
+    <h1>Sistema de Venda de Ingressos</h1>
+    <p class="subtitle">
+        Plataforma de compras com processamento assíncrono, mensageria via RabbitMQ,
+        workers Celery e persistência em PostgreSQL.
+    </p>
+    <div class="actions">
+        <a href="{% url 'core:healthcheck' %}" class="btn btn-primary">Verificar Healthcheck</a>
+        <a href="/admin/" class="btn btn-secondary">Acessar Django Admin</a>
+    </div>
+</section>
+
+<section class="grid-cards">
+    <article class="card">
+        <h2>1. Aplicação Web</h2>
+        <p>Django responsável pelo gerenciamento de eventos, cadastro de compras e acompanhamento de status.</p>
+        <span class="badge badge-success">Etapa 1 ativa</span>
+    </article>
+
+    <article class="card">
+        <h2>2. Banco de Dados</h2>
+        <p>PostgreSQL executando em container isolado para garantir consistência transacional das reservas.</p>
+        <span class="badge badge-success">Conectado</span>
+    </article>
+
+    <article class="card">
+        <h2>3. Mensageria</h2>
+        <p>RabbitMQ configurado com painel de gerenciamento na porta 15672, pronto para as filas das próximas etapas.</p>
+        <span class="badge badge-info">Broker pronto</span>
+    </article>
+</section>
+{% endblock %}
