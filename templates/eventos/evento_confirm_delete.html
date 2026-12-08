@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir {{ evento.nome }} | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Excluir Evento</h1>
+    <a href="{% url 'eventos:detail' evento.pk %}" class="btn btn-outline">Voltar</a>
+</div>
+
+<section class="card">
+    <p>Tem certeza que deseja excluir o evento <strong>{{ evento.nome }}</strong>?</p>
+
+    {% if total_compras > 0 %}
+        <div class="alert alert-warning" style="margin-top: 1rem;">
+            Este evento possui <strong>{{ total_compras }}</strong> compra(s) vinculada(s) e não poderá ser excluído para preservar a integridade dos dados.
+        </div>
+    {% endif %}
+
+    <form method="post" class="actions" style="margin-top: 1.25rem;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Confirmar exclusão</button>
+        <a href="{% url 'eventos:detail' evento.pk %}" class="btn btn-outline">Cancelar</a>
+    </form>
+</section>
+{% endblock %}

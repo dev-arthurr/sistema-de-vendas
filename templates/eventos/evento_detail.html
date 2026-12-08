@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{{ evento.nome }} | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ evento.nome }}</h1>
+        <p class="subtitle">{{ evento.local }} &bull; {{ evento.data_horario|date:"d/m/Y H:i" }}</p>
+    </div>
+    <div class="actions">
+        <a href="{% url 'eventos:list' %}" class="btn btn-outline">Voltar</a>
+        <a href="{% url 'eventos:update' evento.pk %}" class="btn btn-secondary">Editar</a>
+        <a href="{% url 'eventos:delete' evento.pk %}" class="btn btn-danger">Excluir</a>
+    </div>
+</div>
+
+<section class="card detail-card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Status</dt>
+            <dd>
+                <span class="badge badge-status-{{ evento.status|lower }}">
+                    {{ evento.get_status_display }}
+                </span>
+            </dd>
+        </div>
+        <div>
+            <dt>Valor unitário</dt>
+            <dd>R$ {{ evento.valor_unitario }}</dd>
+        </div>
+        <div>
+            <dt>Ingressos disponíveis</dt>
+            <dd>{{ evento.quantidade_disponivel }} de {{ evento.quantidade_total }}</dd>
+        </div>
+        <div>
+            <dt>Ingressos reservados</dt>
+            <dd>{{ evento.quantidade_reservada }}</dd>
+        </div>
+        <div>
+            <dt>Compras vinculadas</dt>
+            <dd>{{ total_compras }}</dd>
+        </div>
+    </dl>
+
+    {% if evento.descricao %}
+        <div class="detail-description">
+            <h2>Descrição</h2>
+            <p>{{ evento.descricao|linebreaksbr }}</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
