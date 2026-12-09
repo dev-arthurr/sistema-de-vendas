@@ -2,14 +2,15 @@ import threading
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, connections
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.eventos.models import Evento
 
-from .models import Compra, Ingresso
+from .models import Compra, Ingresso, Notificacao
 from .services import CompraError, EventoIndisponivelError, criar_compra, devolver_reserva
 
 
@@ -139,6 +140,7 @@ class CompraFluxoTestCase(TestCase):
             nome_cliente="Marina Costa",
             email_cliente="marina@example.com",
             quantidade=10,
+            publicar_tarefa=False,
         )
         self.evento.refresh_from_db()
         self.assertEqual(self.evento.quantidade_disponivel, 0)
@@ -183,6 +185,7 @@ class CompraConcorrenciaTestCase(TransactionTestCase):
                     nome_cliente=f"Cliente {indice}",
                     email_cliente=f"cliente{indice}@example.com",
                     quantidade=1,
+                    publicar_tarefa=False,
                 )
                 with trava_lista:
                     sucessos.append(compra.pk)
@@ -207,3 +210,84 @@ class CompraConcorrenciaTestCase(TransactionTestCase):
         self.assertEqual(Compra.objects.filter(evento=evento).count(), 5)
         self.assertEqual(evento.quantidade_disponivel, 0)
         self.assertEqual(evento.status, Evento.Status.ESGOTADO)
+
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    PAGAMENTO_DELAY_MIN=0,
+    PAGAMENTO_DELAY_MAX=0,
+    EMISSAO_DELAY_MIN=0,
+    EMISSAO_DELAY_MAX=0,
+    NOTIFICACAO_DELAY_MIN=0,
+    NOTIFICACAO_DELAY_MAX=0,
+)
+class FluxoAssincronoTestCase(TransactionTestCase):
+    """Testa o encadeamento completo das tasks Celery (aprovação, recusa e rotas)."""
+
+    def setUp(self):
+        self.evento = Evento.objects.create(
+            nome="Festival Assíncrono",
+            local="Arena StagePass",
+            data_horario=timezone.now() + timedelta(days=12),
+            valor_unitario=Decimal("90.00"),
+            quantidade_total=5,
+            quantidade_disponivel=5,
+            status=Evento.Status.ATIVO,
+        )
+
+    @override_settings(PAGAMENTO_TAXA_APROVACAO=1.0)
+    def test_fluxo_completo_pagamento_aprovado(self):
+        compra = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Juliana Alves",
+            email_cliente="juliana@example.com",
+            quantidade=3,
+            publicar_tarefa=True,
+        )
+
+        compra.refresh_from_db()
+        self.assertEqual(compra.status, Compra.Status.CONCLUIDO)
+        self.assertEqual(compra.pagamento_resultado, "APROVADO")
+        self.assertIsNotNone(compra.pagamento_processado_em)
+        self.assertEqual(Ingresso.objects.filter(compra=compra).count(), 3)
+        self.assertTrue(
+            Notificacao.objects.filter(
+                compra=compra, status=Notificacao.Status.ENVIADA
+            ).exists()
+        )
+
+    def test_fluxo_pagamento_recusado_devolve_reserva(self):
+        compra = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Roberto Dias",
+            email_cliente="roberto@example.com",
+            quantidade=5,
+            simular_recusa=True,
+            publicar_tarefa=True,
+        )
+
+        compra.refresh_from_db()
+        self.evento.refresh_from_db()
+        self.assertEqual(compra.status, Compra.Status.PAGAMENTO_RECUSADO)
+        self.assertEqual(compra.pagamento_resultado, "RECUSADO")
+        self.assertTrue(compra.reserva_devolvida)
+        self.assertEqual(self.evento.quantidade_disponivel, 5)
+        self.assertEqual(self.evento.status, Evento.Status.ATIVO)
+        self.assertEqual(Ingresso.objects.filter(compra=compra).count(), 0)
+        self.assertFalse(Notificacao.objects.filter(compra=compra).exists())
+
+    def test_rotas_celery_usam_tres_filas_independentes(self):
+        rotas = settings.CELERY_TASK_ROUTES
+        self.assertEqual(
+            rotas["apps.compras.tasks.processar_pagamento"]["queue"],
+            "pagamentos",
+        )
+        self.assertEqual(
+            rotas["apps.compras.tasks.emitir_ingressos"]["queue"],
+            "ingressos",
+        )
+        self.assertEqual(
+            rotas["apps.compras.tasks.enviar_notificacao"]["queue"],
+            "notificacoes",
+        )

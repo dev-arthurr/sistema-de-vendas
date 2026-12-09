@@ -69,4 +69,46 @@
         </div>
     </dl>
 </section>
+
+{% if ingressos %}
+    <section class="card" style="margin-top: 1.25rem;">
+        <h2 style="margin-bottom: 1rem;">Ingressos Emitidos</h2>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Código do Ingresso</th>
+                        <th>Cliente</th>
+                        <th>Emitido em</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ingresso in ingressos %}
+                        <tr>
+                            <td>{{ ingresso.numero_sequencial }}</td>
+                            <td><code>{{ ingresso.codigo }}</code></td>
+                            <td>{{ ingresso.nome_cliente }}</td>
+                            <td>{{ ingresso.emitido_em|date:"d/m/Y H:i:s" }}</td>
+                            <td><span class="badge badge-success">{{ ingresso.get_status_display }}</span></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+
+{% if notificacao %}
+    <section class="card" style="margin-top: 1.25rem;">
+        <h2 style="margin-bottom: 0.75rem;">Confirmação Enviada</h2>
+        <p class="subtitle" style="margin-bottom: 0.5rem;">
+            Destinatário: <strong>{{ notificacao.destinatario }}</strong> &bull;
+            Status: <span class="badge badge-success">{{ notificacao.get_status_display }}</span> &bull;
+            {{ notificacao.enviado_em|date:"d/m/Y H:i:s" }}
+        </p>
+        <p>{{ notificacao.mensagem }}</p>
+    </section>
+{% endif %}
 {% endblock %}

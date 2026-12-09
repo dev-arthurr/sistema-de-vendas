@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from kombu import Queue
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -97,3 +98,37 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Celery e RabbitMQ
+CELERY_BROKER_URL = os.getenv(
+    "CELERY_BROKER_URL",
+    f"amqp://{os.getenv('RABBITMQ_DEFAULT_USER', 'guest')}:"
+    f"{os.getenv('RABBITMQ_DEFAULT_PASS', 'guest')}@"
+    f"{os.getenv('RABBITMQ_HOST', 'rabbitmq')}:"
+    f"{os.getenv('RABBITMQ_PORT', '5672')}//",
+)
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_TASK_QUEUES = (
+    Queue("pagamentos"),
+    Queue("ingressos"),
+    Queue("notificacoes"),
+)
+
+CELERY_TASK_ROUTES = {
+    "apps.compras.tasks.processar_pagamento": {"queue": "pagamentos"},
+    "apps.compras.tasks.emitir_ingressos": {"queue": "ingressos"},
+    "apps.compras.tasks.enviar_notificacao": {"queue": "notificacoes"},
+}
+
+# Parâmetros da simulação assíncrona
+PAGAMENTO_DELAY_MIN = float(os.getenv("PAGAMENTO_DELAY_MIN", "5"))
+PAGAMENTO_DELAY_MAX = float(os.getenv("PAGAMENTO_DELAY_MAX", "10"))
+EMISSAO_DELAY_MIN = float(os.getenv("EMISSAO_DELAY_MIN", "3"))
+EMISSAO_DELAY_MAX = float(os.getenv("EMISSAO_DELAY_MAX", "5"))
+NOTIFICACAO_DELAY_MIN = float(os.getenv("NOTIFICACAO_DELAY_MIN", "1"))
+NOTIFICACAO_DELAY_MAX = float(os.getenv("NOTIFICACAO_DELAY_MAX", "2"))
+PAGAMENTO_TAXA_APROVACAO = float(os.getenv("PAGAMENTO_TAXA_APROVACAO", "0.85"))

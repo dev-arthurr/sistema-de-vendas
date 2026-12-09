@@ -46,6 +46,45 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  worker_pagamentos:
+    build: .
+    command: celery -A config worker -Q pagamentos -l info --concurrency=1 -n pagamentos@%h
+    volumes:
+      - .:/app:z
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker_ingressos:
+    build: .
+    command: celery -A config worker -Q ingressos -l info --concurrency=1 -n ingressos@%h
+    volumes:
+      - .:/app:z
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker_notificacoes:
+    build: .
+    command: celery -A config worker -Q notificacoes -l info --concurrency=1 -n notificacoes@%h
+    volumes:
+      - .:/app:z
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   rabbitmq_data:

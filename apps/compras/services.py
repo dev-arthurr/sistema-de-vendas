@@ -26,6 +26,7 @@ def criar_compra(
     simular_recusa: bool = False,
     simular_falha_etapa: str = "",
     tentativas_falha_simuladas: int = 0,
+    publicar_tarefa: bool = True,
 ) -> Compra:
     """Reserva ingressos com lock transacional e registra a compra."""
     if quantidade < 1:
@@ -52,7 +53,7 @@ def criar_compra(
 
         valor_total = evento.valor_unitario * quantidade
 
-        return Compra.objects.create(
+        compra = Compra.objects.create(
             evento=evento,
             nome_cliente=nome_cliente.strip(),
             email_cliente=email_cliente.strip(),
@@ -63,6 +64,13 @@ def criar_compra(
             simular_falha_etapa=simular_falha_etapa,
             tentativas_falha_simuladas=tentativas_falha_simuladas,
         )
+
+        if publicar_tarefa:
+            from .tasks import processar_pagamento
+
+            transaction.on_commit(lambda: processar_pagamento.delay(compra.pk))
+
+        return compra
 
 
 def devolver_reserva(compra_id: int) -> bool:

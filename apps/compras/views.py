@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from apps.eventos.models import Evento
 
 from .forms import CompraForm
-from .models import Compra
+from .models import Compra, Notificacao
 from .services import CompraError, criar_compra
 
 
@@ -57,15 +57,21 @@ def vitrine_compra(request):
 
 
 def compra_detail(request, codigo):
-    """Exibe o resumo e o status atual de uma compra."""
+    """Exibe o resumo, status atual, ingressos emitidos e notificação da compra."""
     compra = get_object_or_404(
         Compra.objects.select_related("evento"),
         codigo=codigo,
     )
+    ingressos = compra.ingressos.all()
+    notificacao = Notificacao.objects.filter(compra=compra).first()
     return render(
         request,
         "compras/compra_detail.html",
-        {"compra": compra},
+        {
+            "compra": compra,
+            "ingressos": ingressos,
+            "notificacao": notificacao,
+        },
     )
 
 
