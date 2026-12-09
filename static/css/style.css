@@ -395,3 +395,58 @@ body {
     text-align: center;
     padding: 1.5rem 0;
 }
+
+.vitrine-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 768px) {
+    .vitrine-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.event-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.event-item {
+    padding: 1rem;
+}
+
+.event-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+
+.event-item-header h3 {
+    font-size: 1.05rem;
+}
+
+.badge-compra-aguardando_pagamento,
+.badge-compra-processando_pagamento,
+.badge-compra-emitindo_ingressos,
+.badge-compra-aguardando_notificacao {
+    background-color: var(--info-bg);
+    color: var(--info-text);
+}
+
+.badge-compra-pagamento_aprovado,
+.badge-compra-concluido {
+    background-color: var(--success-bg);
+    color: var(--success-text);
+}
+
+.badge-compra-pagamento_recusado,
+.badge-compra-erro {
+    background-color: var(--error-bg);
+    color: var(--error-text);
+}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Compras Realizadas | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Compras Realizadas</h1>
+        <p class="subtitle">Últimas solicitações de compra registradas no sistema.</p>
+    </div>
+    <a href="{% url 'compras:vitrine' %}" class="btn btn-primary">+ Nova Compra</a>
+</div>
+
+<section class="card">
+    {% if compras %}
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Cliente</th>
+                        <th>Evento</th>
+                        <th>Qtd</th>
+                        <th>Valor Total</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for compra in compras %}
+                        <tr>
+                            <td><code>{{ compra.codigo|truncatechars:13 }}</code></td>
+                            <td>{{ compra.nome_cliente }}</td>
+                            <td>{{ compra.evento.nome }}</td>
+                            <td>{{ compra.quantidade }}</td>
+                            <td>R$ {{ compra.valor_total }}</td>
+                            <td>
+                                <span class="badge badge-compra-{{ compra.status|lower }}">
+                                    {{ compra.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'compras:detalhe' compra.codigo %}" class="btn btn-sm btn-outline">
+                                    Acompanhar
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">Nenhuma compra registrada até o momento.</p>
+    {% endif %}
+</section>
+{% endblock %}

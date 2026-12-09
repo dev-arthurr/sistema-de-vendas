@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Compra {{ compra.codigo }} | Sistema de Venda de Ingressos{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Acompanhamento da Compra</h1>
+        <p class="subtitle">Código: {{ compra.codigo }}</p>
+    </div>
+    <div class="actions">
+        <a href="{% url 'compras:vitrine' %}" class="btn btn-outline">Nova Compra</a>
+        <a href="{% url 'compras:lista' %}" class="btn btn-secondary">Lista de Compras</a>
+    </div>
+</div>
+
+<section class="card detail-card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Status atual</dt>
+            <dd>
+                <span class="badge badge-compra-{{ compra.status|lower }}">
+                    {{ compra.get_status_display }}
+                </span>
+            </dd>
+        </div>
+        <div>
+            <dt>Evento</dt>
+            <dd>{{ compra.evento.nome }}</dd>
+        </div>
+        <div>
+            <dt>Cliente</dt>
+            <dd>{{ compra.nome_cliente }}</dd>
+        </div>
+        <div>
+            <dt>E-mail</dt>
+            <dd>{{ compra.email_cliente }}</dd>
+        </div>
+        <div>
+            <dt>Quantidade</dt>
+            <dd>{{ compra.quantidade }} ingresso(s)</dd>
+        </div>
+        <div>
+            <dt>Valor total</dt>
+            <dd>R$ {{ compra.valor_total }}</dd>
+        </div>
+        <div>
+            <dt>Registrada em</dt>
+            <dd>{{ compra.criado_em|date:"d/m/Y H:i:s" }}</dd>
+        </div>
+    </dl>
+</section>
+{% endblock %}
