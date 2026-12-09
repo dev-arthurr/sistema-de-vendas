@@ -398,3 +398,95 @@ class TratamentoFalhasEIdempotenciaTestCase(TransactionTestCase):
         self.assertTrue(settings.CELERY_TASK_REJECT_ON_WORKER_LOST)
         self.assertEqual(settings.CELERY_WORKER_PREFETCH_MULTIPLIER, 1)
         self.assertEqual(settings.CELERY_MAX_RETRIES, 3)
+
+
+
+class CompraAcompanhamentoApiTestCase(TestCase):
+    """Testes do endpoint JSON de status e da página de acompanhamento."""
+
+    def setUp(self):
+        self.evento = Evento.objects.create(
+            nome="Festival ao Vivo",
+            local="Estádio",
+            data_horario=timezone.now() + timedelta(days=10),
+            valor_unitario=Decimal("150.00"),
+            quantidade_total=20,
+            quantidade_disponivel=18,
+            status=Evento.Status.ATIVO,
+        )
+        self.compra = Compra.objects.create(
+            evento=self.evento,
+            nome_cliente="Fernanda Lima",
+            email_cliente="fernanda@example.com",
+            quantidade=2,
+            valor_total=Decimal("300.00"),
+            status=Compra.Status.AGUARDANDO_PAGAMENTO,
+        )
+
+    def test_endpoint_status_retorna_json_inicial_em_andamento(self):
+        response = self.client.get(
+            reverse("compras:status_api", args=[self.compra.codigo])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+        payload = response.json()
+        self.assertEqual(payload["codigo"], str(self.compra.codigo))
+        self.assertEqual(payload["status"], Compra.Status.AGUARDANDO_PAGAMENTO)
+        self.assertFalse(payload["finalizado"])
+        self.assertEqual(payload["ingressos"], [])
+        self.assertIsNone(payload["notificacao"])
+        self.assertEqual(payload["erros"], [])
+
+    def test_endpoint_status_retorna_ingressos_notificacao_e_erros(self):
+        self.compra.status = Compra.Status.CONCLUIDO
+        self.compra.pagamento_resultado = "APROVADO"
+        self.compra.save()
+
+        Ingresso.objects.create(
+            compra=self.compra,
+            evento=self.evento,
+            numero_sequencial=1,
+            nome_cliente=self.compra.nome_cliente,
+        )
+        Ingresso.objects.create(
+            compra=self.compra,
+            evento=self.evento,
+            numero_sequencial=2,
+            nome_cliente=self.compra.nome_cliente,
+        )
+        Notificacao.objects.create(
+            compra=self.compra,
+            destinatario=self.compra.email_cliente,
+            mensagem="Ingressos confirmados.",
+            status=Notificacao.Status.ENVIADA,
+        )
+        ErroProcessamento.objects.create(
+            compra=self.compra,
+            fila="pagamentos",
+            tentativa=1,
+            mensagem="Timeout simulado",
+        )
+
+        response = self.client.get(
+            reverse("compras:status_api", args=[self.compra.codigo])
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["finalizado"])
+        self.assertEqual(len(payload["ingressos"]), 2)
+        self.assertIsNotNone(payload["notificacao"])
+        self.assertEqual(payload["notificacao"]["destinatario"], "fernanda@example.com")
+        self.assertEqual(len(payload["erros"]), 1)
+        self.assertEqual(payload["erros"][0]["fila"], "pagamentos")
+
+    def test_pagina_detalhe_inclui_script_e_url_de_tracking(self):
+        response = self.client.get(
+            reverse("compras:detalhe", args=[self.compra.codigo])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="compra-tracker"')
+        self.assertContains(
+            response,
+            reverse("compras:status_api", args=[self.compra.codigo]),
+        )
+        self.assertContains(response, "js/compra_tracking.js")

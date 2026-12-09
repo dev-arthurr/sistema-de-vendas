@@ -1,77 +1,104 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Pedido {{ compra.codigo }} | StagePass{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1>Acompanhamento do Pedido</h1>
-        <p class="subtitle">Código: <code>{{ compra.codigo }}</code></p>
-    </div>
-    <div class="actions">
-        <a href="{% url 'compras:vitrine' %}" class="btn btn-outline">Nova Compra</a>
-        <a href="{% url 'compras:lista' %}" class="btn btn-secondary">Minhas Compras</a>
-    </div>
-</div>
+<div id="compra-tracker"
+     data-status-url="{% url 'compras:status_api' compra.codigo %}"
+     data-finalizado="{% if compra_finalizada %}true{% else %}false{% endif %}">
 
-<section class="order-stepper">
-    <div class="order-step order-step-done">
-        <strong>1. Reserva</strong>
-        <span>Ingressos garantidos</span>
+    <div class="page-header">
+        <div>
+            <h1>Acompanhamento do Pedido</h1>
+            <p class="subtitle">Código: <code>{{ compra.codigo }}</code></p>
+        </div>
+        <div class="actions">
+            <a href="{% url 'compras:vitrine' %}" class="btn btn-outline">Nova Compra</a>
+            <a href="{% url 'compras:lista' %}" class="btn btn-secondary">Minhas Compras</a>
+        </div>
     </div>
-    <div class="order-step {% if compra.status == 'PAGAMENTO_RECUSADO' or compra.status == 'ERRO' %}order-step-error{% elif compra.status == 'PAGAMENTO_APROVADO' or compra.status == 'EMITINDO_INGRESSOS' or compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}order-step-done{% else %}order-step-active{% endif %}">
-        <strong>2. Pagamento</strong>
-        <span>{% if compra.status == 'PAGAMENTO_RECUSADO' %}Recusado{% elif compra.status == 'AGUARDANDO_PAGAMENTO' %}Na fila{% elif compra.status == 'PROCESSANDO_PAGAMENTO' %}Processando{% else %}Aprovado{% endif %}</span>
-    </div>
-    <div class="order-step {% if compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}order-step-done{% elif compra.status == 'EMITINDO_INGRESSOS' %}order-step-active{% endif %}">
-        <strong>3. Ingressos</strong>
-        <span>{% if compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}Emitidos{% elif compra.status == 'EMITINDO_INGRESSOS' %}Emitindo{% else %}Aguardando{% endif %}</span>
-    </div>
-    <div class="order-step {% if compra.status == 'CONCLUIDO' %}order-step-done{% elif compra.status == 'AGUARDANDO_NOTIFICACAO' %}order-step-active{% endif %}">
-        <strong>4. Confirmação</strong>
-        <span>{% if compra.status == 'CONCLUIDO' %}Concluído{% else %}Pendente{% endif %}</span>
-    </div>
-</section>
 
-<section class="card detail-card">
-    <dl class="detail-grid">
-        <div>
-            <dt>Status atual</dt>
-            <dd>
-                <span class="badge badge-compra-{{ compra.status|lower }}">
-                    {{ compra.get_status_display }}
-                </span>
-            </dd>
+    <div class="live-bar">
+        <div class="live-indicator">
+            <span id="live-dot" class="live-dot {% if compra_finalizada %}live-dot-done{% endif %}"></span>
+            <span id="live-status-text">
+                {% if compra_finalizada %}Processamento finalizado{% else %}Atualizando automaticamente em tempo real...{% endif %}
+            </span>
         </div>
-        <div>
-            <dt>Evento</dt>
-            <dd>{{ compra.evento.nome }}</dd>
-        </div>
-        <div>
-            <dt>Cliente</dt>
-            <dd>{{ compra.nome_cliente }}</dd>
-        </div>
-        <div>
-            <dt>E-mail</dt>
-            <dd>{{ compra.email_cliente }}</dd>
-        </div>
-        <div>
-            <dt>Quantidade</dt>
-            <dd>{{ compra.quantidade }} ingresso(s)</dd>
-        </div>
-        <div>
-            <dt>Valor total</dt>
-            <dd>R$ {{ compra.valor_total }}</dd>
-        </div>
-        <div>
-            <dt>Registrado em</dt>
-            <dd>{{ compra.criado_em|date:"d/m/Y H:i:s" }}</dd>
-        </div>
-    </dl>
-</section>
+        <span id="live-updated-at" class="help-text">Atualizado às {{ compra.atualizado_em|date:"H:i:s" }}</span>
+    </div>
 
-{% if ingressos %}
-    <section class="card" style="margin-top: 1.25rem;">
+    <div id="compra-status-alert"
+         class="alert {% if compra.status == 'PAGAMENTO_RECUSADO' %}alert-warning{% elif compra.status == 'ERRO' %}alert-error{% else %}hidden{% endif %}">
+        {% if compra.status == 'PAGAMENTO_RECUSADO' %}
+            {% if compra.reserva_devolvida %}
+                Pagamento recusado. Os ingressos reservados foram devolvidos à disponibilidade do evento.
+            {% else %}
+                Pagamento recusado.
+            {% endif %}
+        {% elif compra.status == 'ERRO' %}
+            Não foi possível concluir o processamento após as tentativas automáticas.
+        {% endif %}
+    </div>
+
+    <section class="order-stepper">
+        <div class="order-step order-step-done">
+            <strong>1. Reserva</strong>
+            <span>Ingressos garantidos</span>
+        </div>
+        <div id="step-pagamento" class="order-step {% if compra.status == 'PAGAMENTO_RECUSADO' or compra.status == 'ERRO' %}order-step-error{% elif compra.status == 'PAGAMENTO_APROVADO' or compra.status == 'EMITINDO_INGRESSOS' or compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}order-step-done{% else %}order-step-active{% endif %}">
+            <strong>2. Pagamento</strong>
+            <span id="step-pagamento-text">{% if compra.status == 'PAGAMENTO_RECUSADO' %}Recusado{% elif compra.status == 'ERRO' %}Erro{% elif compra.status == 'AGUARDANDO_PAGAMENTO' %}Na fila{% elif compra.status == 'PROCESSANDO_PAGAMENTO' %}Processando{% else %}Aprovado{% endif %}</span>
+        </div>
+        <div id="step-ingressos" class="order-step {% if compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}order-step-done{% elif compra.status == 'PAGAMENTO_APROVADO' or compra.status == 'EMITINDO_INGRESSOS' %}order-step-active{% endif %}">
+            <strong>3. Ingressos</strong>
+            <span id="step-ingressos-text">{% if compra.status == 'PAGAMENTO_RECUSADO' or compra.status == 'ERRO' %}Interrompido{% elif compra.status == 'AGUARDANDO_NOTIFICACAO' or compra.status == 'CONCLUIDO' %}Emitidos{% elif compra.status == 'EMITINDO_INGRESSOS' %}Emitindo{% elif compra.status == 'PAGAMENTO_APROVADO' %}Na fila{% else %}Aguardando{% endif %}</span>
+        </div>
+        <div id="step-confirmacao" class="order-step {% if compra.status == 'CONCLUIDO' %}order-step-done{% elif compra.status == 'AGUARDANDO_NOTIFICACAO' %}order-step-active{% endif %}">
+            <strong>4. Confirmação</strong>
+            <span id="step-confirmacao-text">{% if compra.status == 'PAGAMENTO_RECUSADO' or compra.status == 'ERRO' %}Não enviada{% elif compra.status == 'CONCLUIDO' %}Concluído{% elif compra.status == 'AGUARDANDO_NOTIFICACAO' %}Enviando{% else %}Pendente{% endif %}</span>
+        </div>
+    </section>
+
+    <section class="card detail-card">
+        <dl class="detail-grid">
+            <div>
+                <dt>Status atual</dt>
+                <dd>
+                    <span id="compra-status-badge" class="badge badge-compra-{{ compra.status|lower }}">
+                        {{ compra.get_status_display }}
+                    </span>
+                </dd>
+            </div>
+            <div>
+                <dt>Evento</dt>
+                <dd>{{ compra.evento.nome }}</dd>
+            </div>
+            <div>
+                <dt>Cliente</dt>
+                <dd>{{ compra.nome_cliente }}</dd>
+            </div>
+            <div>
+                <dt>E-mail</dt>
+                <dd>{{ compra.email_cliente }}</dd>
+            </div>
+            <div>
+                <dt>Quantidade</dt>
+                <dd>{{ compra.quantidade }} ingresso(s)</dd>
+            </div>
+            <div>
+                <dt>Valor total</dt>
+                <dd>R$ {{ compra.valor_total }}</dd>
+            </div>
+            <div>
+                <dt>Registrado em</dt>
+                <dd>{{ compra.criado_em|date:"d/m/Y H:i:s" }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section id="ingressos-section" class="card {% if not ingressos %}hidden{% endif %}" style="margin-top: 1.25rem;">
         <h2 style="margin-bottom: 1rem;">Ingressos Emitidos</h2>
         <div class="table-responsive">
             <table class="table">
@@ -84,7 +111,7 @@
                         <th>Status</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="ingressos-tbody">
                     {% for ingresso in ingressos %}
                         <tr>
                             <td>{{ ingresso.numero_sequencial }}</td>
@@ -98,22 +125,20 @@
             </table>
         </div>
     </section>
-{% endif %}
 
-{% if notificacao %}
-    <section class="card" style="margin-top: 1.25rem;">
+    <section id="notificacao-section" class="card {% if not notificacao %}hidden{% endif %}" style="margin-top: 1.25rem;">
         <h2 style="margin-bottom: 0.75rem;">Confirmação Enviada</h2>
-        <p class="subtitle" style="margin-bottom: 0.5rem;">
-            Destinatário: <strong>{{ notificacao.destinatario }}</strong> &bull;
-            Status: <span class="badge badge-success">{{ notificacao.get_status_display }}</span> &bull;
-            {{ notificacao.enviado_em|date:"d/m/Y H:i:s" }}
+        <p id="notificacao-meta" class="subtitle" style="margin-bottom: 0.5rem;">
+            {% if notificacao %}
+                Destinatário: <strong>{{ notificacao.destinatario }}</strong> &bull;
+                Status: <span class="badge badge-success">{{ notificacao.get_status_display }}</span> &bull;
+                {{ notificacao.enviado_em|date:"d/m/Y H:i:s" }}
+            {% endif %}
         </p>
-        <p>{{ notificacao.mensagem }}</p>
+        <p id="notificacao-mensagem">{% if notificacao %}{{ notificacao.mensagem }}{% endif %}</p>
     </section>
-{% endif %}
 
-{% if erros %}
-    <section class="card" style="margin-top: 1.25rem;">
+    <section id="erros-section" class="card {% if not erros %}hidden{% endif %}" style="margin-top: 1.25rem;">
         <h2 style="margin-bottom: 1rem;">Registro de Falhas e Novas Tentativas</h2>
         <div class="table-responsive">
             <table class="table">
@@ -125,7 +150,7 @@
                         <th>Data / Hora</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="erros-tbody">
                     {% for erro in erros %}
                         <tr>
                             <td><code>{{ erro.fila }}</code></td>
@@ -138,5 +163,9 @@
             </table>
         </div>
     </section>
-{% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/compra_tracking.js' %}"></script>
 {% endblock %}
