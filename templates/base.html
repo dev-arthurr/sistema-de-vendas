@@ -4,21 +4,38 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sistema de Venda de Ingressos{% endblock %}</title>
+    <title>{% block title %}StagePass — Bilheteria Digital{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
     <header class="navbar">
         <div class="container navbar-content">
-            <a href="{% url 'core:home' %}" class="brand">Sistema de Ingressos</a>
+            <a href="{% url 'core:home' %}" class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+                        <path d="M13 5v2"/>
+                        <path d="M13 17v2"/>
+                        <path d="M13 11v2"/>
+                    </svg>
+                </span>
+                <span>StagePass</span>
+            </a>
+
             <nav class="nav-links">
-                <a href="{% url 'core:home' %}">Início</a>
-                <a href="{% url 'eventos:list' %}">Eventos</a>
-                <a href="{% url 'compras:vitrine' %}">Comprar</a>
-                <a href="{% url 'compras:lista' %}">Compras</a>
-                <a href="/admin/">Admin</a>
+                {% with app=request.resolver_match.app_name url_name=request.resolver_match.url_name %}
+                    <a href="{% url 'core:home' %}" class="{% if app == 'core' %}nav-link-active{% endif %}">Início</a>
+                    <a href="{% url 'eventos:list' %}" class="{% if app == 'eventos' %}nav-link-active{% endif %}">Eventos</a>
+                    <a href="{% url 'compras:lista' %}" class="{% if app == 'compras' and url_name != 'vitrine' %}nav-link-active{% endif %}">Minhas Compras</a>
+                    <a href="/admin/">Admin</a>
+                {% endwith %}
             </nav>
+
+            <a href="{% url 'compras:vitrine' %}" class="btn btn-primary btn-sm nav-cta">Comprar Ingressos</a>
         </div>
     </header>
 
@@ -37,8 +54,20 @@
     </main>
 
     <footer class="footer">
-        <div class="container">
-            <p>Plataforma de Venda de Ingressos &mdash; Django, RabbitMQ, Celery e PostgreSQL</p>
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <strong>StagePass</strong>
+                <p>Bilheteria digital para shows, festivais, teatro e grandes eventos com reserva instantânea.</p>
+            </div>
+            <div class="footer-links">
+                <a href="{% url 'core:home' %}">Início</a>
+                <a href="{% url 'compras:vitrine' %}">Comprar Ingressos</a>
+                <a href="{% url 'eventos:list' %}">Gerenciar Eventos</a>
+                <a href="{% url 'compras:lista' %}">Meus Pedidos</a>
+            </div>
+            <div class="footer-copy">
+                <p>&copy; 2026 StagePass Bilheteria Digital</p>
+            </div>
         </div>
     </footer>
 

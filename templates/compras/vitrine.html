@@ -1,51 +1,68 @@
 {% extends "base.html" %}
 
-{% block title %}Comprar Ingressos | Sistema de Venda de Ingressos{% endblock %}
+{% block title %}Comprar Ingressos | StagePass{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div>
         <h1>Comprar Ingressos</h1>
-        <p class="subtitle">Selecione um evento disponível e informe seus dados para reservar.</p>
+        <p class="subtitle">Escolha o evento, preencha seus dados e finalize a reserva.</p>
     </div>
     <a href="{% url 'compras:lista' %}" class="btn btn-outline">Minhas Compras</a>
 </div>
 
 <div class="vitrine-layout">
     <section class="card">
-        <h2 style="margin-bottom: 1rem;">Eventos Disponíveis</h2>
+        <div class="section-header" style="margin-bottom: 1rem;">
+            <h2>Eventos em Cartaz</h2>
+        </div>
+
+        <form method="get" class="inline-form" style="margin-bottom: 1.15rem;">
+            <input type="text" name="q" value="{{ busca }}" placeholder="Buscar por evento ou local...">
+            <button type="submit" class="btn btn-secondary btn-sm">Buscar</button>
+            {% if busca %}
+                <a href="{% url 'compras:vitrine' %}" class="btn btn-outline btn-sm">Limpar</a>
+            {% endif %}
+        </form>
+
         {% if eventos %}
             <div class="event-cards">
                 {% for evento in eventos %}
-                    <article class="card event-item">
+                    <article class="card event-item {% if evento_selecionado_id == evento.pk %}event-item-selected{% endif %}">
                         <div class="event-item-header">
                             <h3>{{ evento.nome }}</h3>
                             <span class="badge badge-status-{{ evento.status|lower }}">
                                 {{ evento.get_status_display }}
                             </span>
                         </div>
-                        <p class="subtitle" style="margin-bottom: 0.5rem;">
+                        <p class="subtitle" style="margin-bottom: 0.55rem;">
                             {{ evento.local }} &bull; {{ evento.data_horario|date:"d/m/Y H:i" }}
                         </p>
-                        <p><strong>Valor unitário:</strong> R$ {{ evento.valor_unitario }}</p>
-                        <p><strong>Disponíveis:</strong> {{ evento.quantidade_disponivel }} de {{ evento.quantidade_total }}</p>
-                        {% if evento.status == "ATIVO" and evento.quantidade_disponivel > 0 %}
-                            <div style="margin-top: 0.75rem;">
-                                <a href="{% url 'compras:vitrine' %}?evento={{ evento.pk }}" class="btn btn-sm btn-primary">
-                                    Selecionar evento
-                                </a>
+                        <div class="showcase-footer" style="padding-top: 0.65rem;">
+                            <div>
+                                <span class="showcase-price" style="font-size: 1rem;">R$ {{ evento.valor_unitario }}</span>
+                                <span class="help-text" style="display: block;">
+                                    {{ evento.quantidade_disponivel }} de {{ evento.quantidade_total }} disponíveis
+                                </span>
                             </div>
-                        {% endif %}
+                            {% if evento.status == "ATIVO" and evento.quantidade_disponivel > 0 %}
+                                <a href="{% url 'compras:vitrine' %}?evento={{ evento.pk }}{% if busca %}&q={{ busca|urlencode }}{% endif %}" class="btn btn-sm {% if evento_selecionado_id == evento.pk %}btn-secondary{% else %}btn-primary{% endif %}">
+                                    {% if evento_selecionado_id == evento.pk %}Selecionado{% else %}Selecionar{% endif %}
+                                </a>
+                            {% endif %}
+                        </div>
                     </article>
                 {% endfor %}
             </div>
         {% else %}
-            <p class="empty-state">Nenhum evento disponível para compra no momento.</p>
+            <p class="empty-state">Nenhum evento encontrado para a busca informada.</p>
         {% endif %}
     </section>
 
     <section class="card">
-        <h2 style="margin-bottom: 1rem;">Dados da Compra</h2>
+        <h2 style="margin-bottom: 0.25rem;">Resumo do Pedido</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">Os ingressos são reservados imediatamente após o envio.</p>
+
         <form method="post" class="form-stack">
             {% csrf_token %}
 
@@ -66,7 +83,7 @@
             {% endfor %}
 
             <div class="actions">
-                <button type="submit" class="btn btn-primary">Finalizar Reserva</button>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Confirmar Reserva</button>
             </div>
         </form>
     </section>

@@ -1,39 +1,180 @@
 {% extends "base.html" %}
 
-{% block title %}Início | Sistema de Venda de Ingressos{% endblock %}
+{% block title %}StagePass — Bilheteria Digital{% endblock %}
 
 {% block content %}
-<section class="hero card">
-    <h1>Sistema de Venda de Ingressos</h1>
-    <p class="subtitle">
-        Plataforma de compras com processamento assíncrono, mensageria via RabbitMQ,
-        workers Celery e persistência em PostgreSQL.
-    </p>
-    <div class="actions">
-        <a href="{% url 'compras:vitrine' %}" class="btn btn-primary">Comprar Ingressos</a>
-        <a href="{% url 'eventos:list' %}" class="btn btn-secondary">Gerenciar Eventos</a>
-        <a href="{% url 'core:healthcheck' %}" class="btn btn-secondary">Verificar Healthcheck</a>
-        <a href="/admin/" class="btn btn-secondary">Acessar Django Admin</a>
+<section class="hero-shell">
+    <div>
+        <span class="hero-pill">StagePass &bull; Bilheteria Digital</span>
+        <h1>Viva grandes eventos. Garanta seu ingresso sem filas.</h1>
+        <p class="hero-subtitle">
+            Encontre shows, festivais e espetáculos, faça sua reserva com confirmação imediata e acompanhe cada etapa do seu pedido.
+        </p>
+
+        <form action="{% url 'compras:vitrine' %}" method="get" class="hero-search">
+            <input type="text" name="q" placeholder="Buscar evento por nome ou local..." aria-label="Buscar evento">
+            <button type="submit" class="btn btn-primary">Buscar</button>
+        </form>
+
+        <div class="actions">
+            <a href="{% url 'compras:vitrine' %}" class="btn btn-light">Explorar ingressos</a>
+            <a href="{% url 'eventos:list' %}" class="btn btn-ghost">Gerenciar eventos</a>
+        </div>
+    </div>
+
+    <aside class="ticket-spotlight">
+        {% if evento_destaque %}
+            <span class="ticket-spotlight-tag">Em destaque</span>
+            <h2>{{ evento_destaque.nome }}</h2>
+            <div class="ticket-spotlight-meta">
+                <span>{{ evento_destaque.data_horario|date:"d/m/Y \à\s H:i" }}</span>
+                <span>{{ evento_destaque.local }}</span>
+                <span>{{ evento_destaque.quantidade_disponivel }} de {{ evento_destaque.quantidade_total }} ingressos disponíveis</span>
+            </div>
+            <div class="ticket-divider"></div>
+            <div class="ticket-spotlight-footer">
+                <div>
+                    <span class="ticket-price-label">A partir de</span>
+                    <span class="ticket-price-value">R$ {{ evento_destaque.valor_unitario }}</span>
+                </div>
+                <a href="{% url 'compras:vitrine' %}?evento={{ evento_destaque.pk }}" class="btn btn-primary btn-sm">Garantir ingresso</a>
+            </div>
+        {% else %}
+            <span class="ticket-spotlight-tag">StagePass</span>
+            <h2>Sua bilheteria pronta para abrir vendas</h2>
+            <p class="subtitle" style="margin-bottom: 1rem;">
+                Cadastre o primeiro evento para liberar a vitrine de ingressos para o público.
+            </p>
+            <div class="ticket-divider"></div>
+            <div class="ticket-spotlight-footer">
+                <span class="ticket-price-label">Cadastro rápido</span>
+                <a href="{% url 'eventos:create' %}" class="btn btn-primary btn-sm">Criar evento</a>
+            </div>
+        {% endif %}
+    </aside>
+</section>
+
+<section class="stats-strip">
+    <div class="card stat-card">
+        <div>
+            <span class="stat-value">{{ total_eventos_ativos }}</span>
+            <span class="stat-label">Eventos ativos</span>
+        </div>
+        <span class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>
+            </svg>
+        </span>
+    </div>
+
+    <div class="card stat-card">
+        <div>
+            <span class="stat-value">{{ total_ingressos_disponiveis }}</span>
+            <span class="stat-label">Ingressos disponíveis</span>
+        </div>
+        <span class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+            </svg>
+        </span>
+    </div>
+
+    <div class="card stat-card">
+        <div>
+            <span class="stat-value">{{ total_compras }}</span>
+            <span class="stat-label">Pedidos registrados</span>
+        </div>
+        <span class="stat-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+        </span>
     </div>
 </section>
 
-<section class="grid-cards">
-    <article class="card">
-        <h2>1. Aplicação Web</h2>
-        <p>Django responsável pelo gerenciamento de eventos, cadastro de compras e acompanhamento de status.</p>
-        <span class="badge badge-success">Etapa 1 ativa</span>
-    </article>
+<section class="home-section">
+    <div class="section-header">
+        <div>
+            <h2>Próximos Eventos</h2>
+            <p class="section-subtitle">Confira a programação aberta e garanta seu lugar.</p>
+        </div>
+        <a href="{% url 'eventos:list' %}" class="btn btn-outline btn-sm">Ver todos os eventos</a>
+    </div>
 
-    <article class="card">
-        <h2>2. Banco de Dados</h2>
-        <p>PostgreSQL executando em container isolado para garantir consistência transacional das reservas.</p>
-        <span class="badge badge-success">Conectado</span>
-    </article>
+    {% if proximos_eventos %}
+        <div class="events-showcase">
+            {% for evento in proximos_eventos %}
+                <article class="card showcase-card">
+                    <div class="showcase-cover {% cycle 'cover-accent-1' 'cover-accent-2' 'cover-accent-3' 'cover-accent-4' %}">
+                        <div class="date-pill">
+                            <strong>{{ evento.data_horario|date:"d" }}</strong>
+                            <span>{{ evento.data_horario|date:"M" }}</span>
+                        </div>
+                        <span class="cover-badge">{{ evento.quantidade_disponivel }} disponíveis</span>
+                    </div>
 
-    <article class="card">
-        <h2>3. Mensageria</h2>
-        <p>RabbitMQ configurado com painel de gerenciamento na porta 15672, pronto para as filas das próximas etapas.</p>
-        <span class="badge badge-info">Broker pronto</span>
-    </article>
+                    <div class="showcase-body">
+                        <div>
+                            <h3>{{ evento.nome }}</h3>
+                            <div class="showcase-meta">
+                                <span class="meta-line">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                                    </svg>
+                                    {{ evento.data_horario|date:"d/m/Y \à\s H:i" }}
+                                </span>
+                                <span class="meta-line">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                                    </svg>
+                                    {{ evento.local }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="showcase-footer">
+                            <span class="showcase-price">R$ {{ evento.valor_unitario }}</span>
+                            <div class="table-actions">
+                                <a href="{% url 'eventos:detail' evento.pk %}" class="btn btn-sm btn-outline">Detalhes</a>
+                                <a href="{% url 'compras:vitrine' %}?evento={{ evento.pk }}" class="btn btn-sm btn-primary">Comprar</a>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card empty-showcase">
+            <p class="empty-state">Nenhum evento com ingressos disponíveis no momento.</p>
+            <a href="{% url 'eventos:create' %}" class="btn btn-primary">Cadastrar primeiro evento</a>
+        </div>
+    {% endif %}
+</section>
+
+<section class="home-section">
+    <div class="section-header">
+        <div>
+            <h2>Como funciona</h2>
+            <p class="section-subtitle">Compra rápida em três passos simples.</p>
+        </div>
+    </div>
+
+    <div class="steps-grid">
+        <article class="card step-card">
+            <span class="step-number">1</span>
+            <h3>Escolha o evento</h3>
+            <p>Navegue pela programação e confira data, local e quantidade de ingressos disponíveis.</p>
+        </article>
+        <article class="card step-card">
+            <span class="step-number">2</span>
+            <h3>Reserve na hora</h3>
+            <p>Informe seus dados e a quantidade desejada. Seus ingressos ficam garantidos imediatamente.</p>
+        </article>
+        <article class="card step-card">
+            <span class="step-number">3</span>
+            <h3>Acompanhe seu pedido</h3>
+            <p>Acompanhe a aprovação do pagamento e acesse seus ingressos digitais em poucos segundos.</p>
+        </article>
+    </div>
 </section>
 {% endblock %}

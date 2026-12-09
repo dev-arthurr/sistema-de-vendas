@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.eventos.models import Evento
@@ -10,9 +11,14 @@ from .services import CompraError, criar_compra
 
 def vitrine_compra(request):
     """Exibe os eventos disponíveis e processa solicitações de compra."""
+    busca = request.GET.get("q", "").strip()
     eventos = Evento.objects.filter(
         status__in=[Evento.Status.ATIVO, Evento.Status.ESGOTADO]
     )
+    if busca:
+        eventos = eventos.filter(Q(nome__icontains=busca) | Q(local__icontains=busca))
+
+    evento_selecionado_id = request.GET.get("evento", "").strip()
 
     if request.method == "POST":
         form = CompraForm(request.POST)
@@ -34,15 +40,19 @@ def vitrine_compra(request):
                 messages.error(request, str(exc))
     else:
         initial = {}
-        evento_id = request.GET.get("evento")
-        if evento_id and evento_id.isdigit():
-            initial["evento"] = int(evento_id)
+        if evento_selecionado_id.isdigit():
+            initial["evento"] = int(evento_selecionado_id)
         form = CompraForm(initial=initial)
 
     return render(
         request,
         "compras/vitrine.html",
-        {"eventos": eventos, "form": form},
+        {
+            "eventos": eventos,
+            "form": form,
+            "busca": busca,
+            "evento_selecionado_id": int(evento_selecionado_id) if evento_selecionado_id.isdigit() else None,
+        },
     )
 
 
