@@ -29,6 +29,11 @@ def vitrine_compra(request):
                     nome_cliente=form.cleaned_data["nome_cliente"],
                     email_cliente=form.cleaned_data["email_cliente"],
                     quantidade=form.cleaned_data["quantidade"],
+                    simular_recusa=form.cleaned_data.get("simular_recusa", False),
+                    simular_falha_etapa=form.cleaned_data.get("simular_falha_etapa", ""),
+                    tentativas_falha_simuladas=form.cleaned_data.get(
+                        "tentativas_falha_simuladas", 0
+                    ),
                 )
                 messages.success(
                     request,
@@ -64,6 +69,7 @@ def compra_detail(request, codigo):
     )
     ingressos = compra.ingressos.all()
     notificacao = Notificacao.objects.filter(compra=compra).first()
+    erros = compra.erros.all()
     return render(
         request,
         "compras/compra_detail.html",
@@ -71,6 +77,7 @@ def compra_detail(request, codigo):
             "compra": compra,
             "ingressos": ingressos,
             "notificacao": notificacao,
+            "erros": erros,
         },
     )
 

@@ -111,4 +111,32 @@
         <p>{{ notificacao.mensagem }}</p>
     </section>
 {% endif %}
+
+{% if erros %}
+    <section class="card" style="margin-top: 1.25rem;">
+        <h2 style="margin-bottom: 1rem;">Registro de Falhas e Novas Tentativas</h2>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Fila</th>
+                        <th>Tentativa</th>
+                        <th>Mensagem</th>
+                        <th>Data / Hora</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for erro in erros %}
+                        <tr>
+                            <td><code>{{ erro.fila }}</code></td>
+                            <td>#{{ erro.tentativa }}</td>
+                            <td>{{ erro.mensagem }}</td>
+                            <td>{{ erro.criado_em|date:"d/m/Y H:i:s" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
 {% endblock %}

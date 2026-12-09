@@ -980,3 +980,37 @@ h1, h2, h3, .brand {
         display: none;
     }
 }
+
+.demo-options {
+    border: 1px dashed var(--border-color);
+    border-radius: 9px;
+    padding: 0.75rem 0.9rem;
+    background-color: #f8fafc;
+}
+
+.demo-options summary {
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted-color);
+}
+
+.demo-options-body {
+    margin-top: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+
+.form-check input[type="checkbox"] {
+    width: auto;
+    accent-color: var(--primary-color);
+}

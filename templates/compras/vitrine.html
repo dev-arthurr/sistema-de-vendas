@@ -73,14 +73,35 @@
             {% endif %}
 
             {% for field in form %}
-                <div class="form-group">
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    {{ field }}
-                    {% if field.errors %}
-                        <div class="field-errors">{{ field.errors }}</div>
-                    {% endif %}
-                </div>
+                {% if field.name != 'simular_recusa' and field.name != 'simular_falha_etapa' and field.name != 'tentativas_falha_simuladas' %}
+                    <div class="form-group">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}
+                            <div class="field-errors">{{ field.errors }}</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
             {% endfor %}
+
+            <details class="demo-options">
+                <summary>Simulação para testes (opcional)</summary>
+                <div class="demo-options-body">
+                    <div class="form-check">
+                        {{ form.simular_recusa }}
+                        <label for="{{ form.simular_recusa.id_for_label }}">{{ form.simular_recusa.label }}</label>
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.simular_falha_etapa.id_for_label }}">{{ form.simular_falha_etapa.label }}</label>
+                        {{ form.simular_falha_etapa }}
+                    </div>
+                    <div class="form-group">
+                        <label for="{{ form.tentativas_falha_simuladas.id_for_label }}">{{ form.tentativas_falha_simuladas.label }}</label>
+                        {{ form.tentativas_falha_simuladas }}
+                        <small class="help-text">Se deixar 0 com uma fila selecionada, falha 2x e recupera na 3ª tentativa.</small>
+                    </div>
+                </div>
+            </details>
 
             <div class="actions">
                 <button type="submit" class="btn btn-primary" style="width: 100%;">Confirmar Reserva</button>

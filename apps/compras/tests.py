@@ -10,8 +10,9 @@ from django.utils import timezone
 
 from apps.eventos.models import Evento
 
-from .models import Compra, Ingresso, Notificacao
+from .models import Compra, ErroProcessamento, Ingresso, Notificacao
 from .services import CompraError, EventoIndisponivelError, criar_compra, devolver_reserva
+from .tasks import emitir_ingressos, enviar_notificacao, processar_pagamento
 
 
 class ComprasModelsConstraintsTestCase(TestCase):
@@ -291,3 +292,109 @@ class FluxoAssincronoTestCase(TransactionTestCase):
             rotas["apps.compras.tasks.enviar_notificacao"]["queue"],
             "notificacoes",
         )
+
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CELERY_TASK_EAGER_PROPAGATES=False,
+    CELERY_RETRY_DELAY=0,
+    PAGAMENTO_DELAY_MIN=0,
+    PAGAMENTO_DELAY_MAX=0,
+    EMISSAO_DELAY_MIN=0,
+    EMISSAO_DELAY_MAX=0,
+    NOTIFICACAO_DELAY_MIN=0,
+    NOTIFICACAO_DELAY_MAX=0,
+)
+class TratamentoFalhasEIdempotenciaTestCase(TransactionTestCase):
+    """Testa retries automáticos, registro de erros, ACK tardio e idempotência."""
+
+    def setUp(self):
+        self.evento = Evento.objects.create(
+            nome="Show Resiliência",
+            local="Palco Principal",
+            data_horario=timezone.now() + timedelta(days=18),
+            valor_unitario=Decimal("110.00"),
+            quantidade_total=10,
+            quantidade_disponivel=10,
+            status=Evento.Status.ATIVO,
+        )
+
+    @override_settings(PAGAMENTO_TAXA_APROVACAO=1.0)
+    def test_falha_temporaria_recupera_com_retries_automaticos(self):
+        compra = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Camila Rocha",
+            email_cliente="camila@example.com",
+            quantidade=2,
+            simular_falha_etapa="pagamentos",
+            tentativas_falha_simuladas=2,
+            publicar_tarefa=True,
+        )
+
+        compra.refresh_from_db()
+        self.assertEqual(compra.status, Compra.Status.CONCLUIDO)
+        self.assertEqual(
+            ErroProcessamento.objects.filter(compra=compra, fila="pagamentos").count(),
+            2,
+        )
+        self.assertEqual(Ingresso.objects.filter(compra=compra).count(), 2)
+        self.assertTrue(Notificacao.objects.filter(compra=compra).exists())
+
+    @override_settings(PAGAMENTO_TAXA_APROVACAO=1.0)
+    def test_falha_persistente_esgota_tres_retries_e_marca_erro(self):
+        compra = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Rafael Nunes",
+            email_cliente="rafael@example.com",
+            quantidade=4,
+            simular_falha_etapa="pagamentos",
+            tentativas_falha_simuladas=4,
+            publicar_tarefa=True,
+        )
+
+        compra.refresh_from_db()
+        self.evento.refresh_from_db()
+        self.assertEqual(compra.status, Compra.Status.ERRO)
+        self.assertEqual(
+            ErroProcessamento.objects.filter(compra=compra, fila="pagamentos").count(),
+            4,
+        )
+        self.assertTrue(compra.reserva_devolvida)
+        self.assertEqual(self.evento.quantidade_disponivel, 10)
+        self.assertEqual(Ingresso.objects.filter(compra=compra).count(), 0)
+
+    @override_settings(PAGAMENTO_TAXA_APROVACAO=1.0)
+    def test_reprocessamento_idempotente_nao_duplica_registros(self):
+        compra = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Beatriz Melo",
+            email_cliente="beatriz@example.com",
+            quantidade=3,
+            publicar_tarefa=True,
+        )
+
+        self.assertEqual(processar_pagamento(compra.pk), "IGNORADO")
+        self.assertEqual(emitir_ingressos(compra.pk), "IGNORADO")
+        self.assertEqual(enviar_notificacao(compra.pk), "IGNORADO")
+
+        self.assertEqual(Ingresso.objects.filter(compra=compra).count(), 3)
+        self.assertEqual(Notificacao.objects.filter(compra=compra).count(), 1)
+
+        compra_recusada = criar_compra(
+            evento_id=self.evento.pk,
+            nome_cliente="Diego Ferreira",
+            email_cliente="diego@example.com",
+            quantidade=2,
+            simular_recusa=True,
+            publicar_tarefa=True,
+        )
+        self.assertEqual(processar_pagamento(compra_recusada.pk), "IGNORADO")
+        self.evento.refresh_from_db()
+        self.assertEqual(self.evento.quantidade_disponivel, 7)
+
+    def test_configuracao_ack_tardio_e_recuperacao_worker(self):
+        self.assertTrue(settings.CELERY_TASK_ACKS_LATE)
+        self.assertTrue(settings.CELERY_TASK_REJECT_ON_WORKER_LOST)
+        self.assertEqual(settings.CELERY_WORKER_PREFETCH_MULTIPLIER, 1)
+        self.assertEqual(settings.CELERY_MAX_RETRIES, 3)
