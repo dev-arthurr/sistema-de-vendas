@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Dashboard Administrativo | StagePass{% endblock %}
+
+{% block content %}
+<div id="dashboard-root" data-metrics-url="{% url 'dashboard:metrics_api' %}">
+    <div class="page-header">
+        <div>
+            <h1>Painel Administrativo</h1>
+            <p class="subtitle">Monitoramento operacional das vendas, filas assíncronas e simulação de carga.</p>
+        </div>
+        <div class="actions">
+            <a href="http://localhost:15672/" target="_blank" rel="noopener" class="btn btn-secondary">
+                RabbitMQ Management
+            </a>
+            <a href="{% url 'eventos:list' %}" class="btn btn-outline">Gerenciar Eventos</a>
+        </div>
+    </div>
+
+    <div class="live-bar">
+        <div class="live-indicator">
+            <span class="live-dot"></span>
+            <span>Painel atualizado automaticamente a cada 2 segundos</span>
+        </div>
+        <span id="dashboard-live-updated" class="help-text">Última atualização: {{ atualizado_em }}</span>
+    </div>
+
+    <section class="kpi-grid">
+        <article class="card kpi-card">
+            <span class="kpi-label">Eventos cadastrados</span>
+            <strong id="kpi-total-eventos" class="kpi-value">{{ metricas.total_eventos }}</strong>
+        </article>
+        <article class="card kpi-card">
+            <span class="kpi-label">Compras realizadas</span>
+            <strong id="kpi-total-compras" class="kpi-value">{{ metricas.total_compras }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-info">
+            <span class="kpi-label">Compras pendentes</span>
+            <strong id="kpi-compras-pendentes" class="kpi-value">{{ metricas.compras_pendentes }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-success">
+            <span class="kpi-label">Compras concluídas</span>
+            <strong id="kpi-compras-concluidas" class="kpi-value">{{ metricas.compras_concluidas }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-success">
+            <span class="kpi-label">Pagamentos aprovados</span>
+            <strong id="kpi-pagamentos-aprovados" class="kpi-value">{{ metricas.pagamentos_aprovados }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-warning">
+            <span class="kpi-label">Pagamentos recusados</span>
+            <strong id="kpi-pagamentos-recusados" class="kpi-value">{{ metricas.pagamentos_recusados }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-info">
+            <span class="kpi-label">Ingressos emitidos</span>
+            <strong id="kpi-ingressos-emitidos" class="kpi-value">{{ metricas.ingressos_emitidos }}</strong>
+        </article>
+        <article class="card kpi-card kpi-accent-error">
+            <span class="kpi-label">Compras com falhas</span>
+            <strong id="kpi-compras-falhas" class="kpi-value">{{ metricas.compras_com_falhas }}</strong>
+        </article>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.5rem;">
+        <h2 style="margin-bottom: 0.35rem;">Simulador de Demanda e Escalabilidade</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">
+            Dispare múltiplas compras simultâneas respeitando todas as regras de reserva, concorrência e mensageria.
+        </p>
+
+        {% if eventos_ativos %}
+            <form method="post" action="{% url 'dashboard:simular' %}" class="simulador-form">
+                {% csrf_token %}
+                <div class="simulador-fields">
+                    <div class="form-group">
+                        <label for="sim-evento">Evento</label>
+                        <select name="evento_id" id="sim-evento" required>
+                            {% for evento in eventos_ativos %}
+                                <option value="{{ evento.pk }}">
+                                    {{ evento.nome }} ({{ evento.quantidade_disponivel }} disponíveis)
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="sim-qtd-ingresso">Ingressos por compra</label>
+                        <input type="number" name="ingressos_por_compra" id="sim-qtd-ingresso" value="1" min="1" required>
+                    </div>
+                </div>
+
+                <div class="simulador-actions">
+                    <button type="submit" name="quantidade_solicitacoes" value="10" class="btn btn-primary">
+                        Simular 10 compras
+                    </button>
+                    <button type="submit" name="quantidade_solicitacoes" value="50" class="btn btn-secondary">
+                        Simular 50 compras
+                    </button>
+                    <button type="submit" name="quantidade_solicitacoes" value="100" class="btn btn-danger">
+                        Simular 100 compras
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <p class="empty-state">
+                Nenhum evento ativo com ingressos disponíveis para simulação.
+                <a href="{% url 'eventos:create' %}">Cadastrar evento</a>
+            </p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <div class="section-header" style="margin-bottom: 1rem;">
+            <h2>Compras em Tempo Real</h2>
+            <span class="help-text">Últimas 50 solicitações</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Cliente</th>
+                        <th>Evento</th>
+                        <th>Qtd</th>
+                        <th>Valor Total</th>
+                        <th>Pagamento</th>
+                        <th>Status</th>
+                        <th>Criado em</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="dashboard-compras-tbody">
+                    {% for compra in compras %}
+                        <tr>
+                            <td><code>{{ compra.codigo|truncatechars:13 }}</code></td>
+                            <td>{{ compra.nome_cliente }}</td>
+                            <td>{{ compra.evento.nome }}</td>
+                            <td>{{ compra.quantidade }}</td>
+                            <td>R$ {{ compra.valor_total }}</td>
+                            <td>{{ compra.pagamento_resultado|default:"-" }}</td>
+                            <td>
+                                <span class="badge badge-compra-{{ compra.status|lower }}">
+                                    {{ compra.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ compra.criado_em|date:"d/m/Y H:i:s" }}</td>
+                            <td>
+                                <a href="{% url 'compras:detalhe' compra.codigo %}" class="btn btn-sm btn-outline">
+                                    Acompanhar
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="9" class="empty-state">Nenhuma compra registrada até o momento.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

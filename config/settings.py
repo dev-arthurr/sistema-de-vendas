@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.eventos",
     "apps.compras",
+    "apps.dashboard",
 ]
 
 MIDDLEWARE = [

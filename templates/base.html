@@ -31,6 +31,7 @@
                     <a href="{% url 'core:home' %}" class="{% if app == 'core' %}nav-link-active{% endif %}">Início</a>
                     <a href="{% url 'eventos:list' %}" class="{% if app == 'eventos' %}nav-link-active{% endif %}">Eventos</a>
                     <a href="{% url 'compras:lista' %}" class="{% if app == 'compras' and url_name != 'vitrine' %}nav-link-active{% endif %}">Minhas Compras</a>
+                    <a href="{% url 'dashboard:index' %}" class="{% if app == 'dashboard' %}nav-link-active{% endif %}">Dashboard</a>
                     <a href="/admin/">Admin</a>
                 {% endwith %}
             </nav>
@@ -64,6 +65,7 @@
                 <a href="{% url 'compras:vitrine' %}">Comprar Ingressos</a>
                 <a href="{% url 'eventos:list' %}">Gerenciar Eventos</a>
                 <a href="{% url 'compras:lista' %}">Meus Pedidos</a>
+                <a href="{% url 'dashboard:index' %}">Dashboard</a>
             </div>
             <div class="footer-copy">
                 <p>&copy; 2026 StagePass Bilheteria Digital</p>
