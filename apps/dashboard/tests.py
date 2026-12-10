@@ -1,8 +1,10 @@
 from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.core.management import call_command
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -165,4 +167,32 @@ class DashboardTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "10, 50 ou 100")
+        self.assertEqual(Compra.objects.count(), 0)
+
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    PAGAMENTO_DELAY_MIN=0,
+    PAGAMENTO_DELAY_MAX=0,
+    EMISSAO_DELAY_MIN=0,
+    EMISSAO_DELAY_MAX=0,
+    NOTIFICACAO_DELAY_MIN=0,
+    NOTIFICACAO_DELAY_MAX=0,
+    PAGAMENTO_TAXA_APROVACAO=1.0,
+)
+class BenchmarkCommandTestCase(TransactionTestCase):
+    """Testa a execução e limpeza automática do comando benchmark_escalabilidade."""
+
+    @patch(
+        "apps.dashboard.management.commands.benchmark_escalabilidade.Command._consultar_fila_pagamentos",
+        return_value={"messages_ready": 0, "messages_unacknowledged": 0, "consumers": 1},
+    )
+    def test_benchmark_executa_e_limpa_dados_temporarios(self, _mock_rmq):
+        saida = StringIO()
+        call_command("benchmark_escalabilidade", quantidade=2, timeout=30, stdout=saida)
+        texto = saida.getvalue()
+        self.assertIn("RESULTADO DO BENCHMARK DE ESCALABILIDADE", texto)
+        self.assertIn("2 concluídas", texto)
+        self.assertEqual(Evento.objects.filter(nome__startswith="[Benchmark]").count(), 0)
         self.assertEqual(Compra.objects.count(), 0)
